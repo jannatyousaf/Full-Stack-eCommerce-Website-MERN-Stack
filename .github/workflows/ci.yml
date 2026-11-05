@@ -6,6 +6,7 @@ on:
       - main
       - test
 
+
 jobs:
   run_security:
     uses: jannatyousaf/Security-Scan/.github/workflows/security-scan.yml@main
