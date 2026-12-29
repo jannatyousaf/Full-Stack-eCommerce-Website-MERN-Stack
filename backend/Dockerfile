@@ -10,4 +10,8 @@ COPY . .
 
 EXPOSE 4005
 
+RUN chown -R node:node /app
+
+USER node
+
 CMD ["node", "index.js"]
