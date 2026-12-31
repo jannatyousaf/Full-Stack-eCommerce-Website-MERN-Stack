@@ -283,28 +283,55 @@ const fetchUser = async (req, res, next) => {
   }
 };
 
+/**
+ * Safely updates a product quantity in the user's cart using a Map
+ * to prevent prototype pollution from bracket notation with user input.
+ */
+const updateCartItem = async (userId, rawItemId, delta) => {
+  const numericId = Number(rawItemId);
+  if (!Number.isInteger(numericId) || numericId < 0) {
+    return { ok: false, status: 400, message: "Invalid itemId" };
+  }
+
+  const userData = await Users.findOne({ _id: userId });
+  if (!userData) {
+    return { ok: false, status: 404, message: "User not found" };
+  }
+
+  const itemKey = String(numericId);
+  const cartMap = new Map(Object.entries(userData.cartData || {}));
+  const currentQty = Number(cartMap.get(itemKey)) || 0;
+  const nextQty = Math.max(0, currentQty + delta);
+
+  if (delta < 0 && currentQty <= 0) {
+    return { ok: true };
+  }
+
+  cartMap.set(itemKey, nextQty);
+  await Users.findOneAndUpdate(
+    { _id: userId },
+    { cartData: Object.fromEntries(cartMap) }
+  );
+  return { ok: true };
+};
+
 // Creating endpoint for adding products in cartData
 app.post("/addtocart", fetchUser, async (req, res) => {
   console.log("Added", req.body.itemId);
-  let userData = await Users.findOne({ _id: req.user.id });
-  userData.cartData[req.body.itemId] += 1;
-  await Users.findOneAndUpdate(
-    { _id: req.user.id },
-    { cartData: userData.cartData }
-  );
+  const result = await updateCartItem(req.user.id, req.body.itemId, 1);
+  if (!result.ok) {
+    return res.status(result.status).send(result.message);
+  }
   res.send("Added");
 });
 
 // Creating endpoint to remove products in cartData
 app.post("/removefromcart", fetchUser, async (req, res) => {
   console.log("Removed", req.body.itemId);
-  let userData = await Users.findOne({ _id: req.user.id });
-  if (userData.cartData[req.body.itemId] > 0)
-    userData.cartData[req.body.itemId] -= 1;
-  await Users.findOneAndUpdate(
-    { _id: req.user.id },
-    { cartData: userData.cartData }
-  );
+  const result = await updateCartItem(req.user.id, req.body.itemId, -1);
+  if (!result.ok) {
+    return res.status(result.status).send(result.message);
+  }
   res.send("Removed");
 });
 
